@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Portfolio - Constant ALANKPOKINTO</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Portfolio de Constant Alankpokinto, étudiant en Bachelor Ingénierie Informatique à l'ESGI Bordeaux.">
+  <link rel="stylesheet" href="portfolio.css">
+  <!-- Police Google (optionnel) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Navbar -->
+  <header class="navbar">
+    <div class="navbar__logo">
+      <img src="https://i.postimg.cc/bvHFT4Qx/a.jpg" alt="Logo Constant">
+    </div>
+    <nav class="navbar__links">
+      <a href="#about">Profil</a>
+      <a href="#skills">Compétences</a>
+      <a href="#experience">Expérience</a>
+      <a href="#education">Formations</a>
+      <a href="#projects">Projets</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <button class="navbar__toggle" id="menuToggle" aria-label="Ouvrir le menu">
+      ☰
+    </button>
+  </header>
+
+  <!-- Menu mobile -->
+  <nav class="navbar__mobile" id="mobileMenu">
+    <a href="#about">Profil</a>
+    <a href="#skills">Compétences</a>
+    <a href="#experience">Expérience</a>
+    <a href="#education">Formations</a>
+    <a href="#projects">Projets</a>
+    <a href="#contact">Contact</a>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero__content">
+      <p class="hero__tag">Étudiant en Bachelor d’Ingénierie Informatique</p>
+      <h1>Constant <span>ALANKPOKINTO</span></h1>
+      <p class="hero__subtitle">
+        Étudiant à l’<strong>ESGI Bordeaux</strong>, passionné par le 
+        <strong>développement d’applications</strong> et 
+        l’<strong>administration réseau & systèmes</strong>. 
+        Actuellement à la recherche d’un <strong>stage pratique de 2 à 6 mois</strong>.
+      </p>
+
+      <div class="hero__buttons">
+        <a href="#contact" class="btn btn--primary">Me contacter</a>
+        <a href="#projects" class="btn btn--ghost">Voir mes projets</a>
+      </div>
+
+      <div class="hero__infos">
+        <span>📍 Bordeaux (33800)</span>
+        <span>🎓 Bachelor Ingénierie Informatique (2025–2028)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section Profil -->
+  <section id="about" class="section section--light">
+    <div class="section__inner">
+      <h2>Profil</h2>
+      <p class="section__intro">
+        Étudiant en <strong>Bachelor d’ingénierie informatique à l’ESGI Bordeaux</strong>, 
+        je souhaite mettre mes compétences en développement, réseaux et systèmes au service 
+        d’une équipe dynamique. Rigoureux, curieux et orienté solution, je recherche un 
+        <strong>stage de 2 à 6 mois</strong> pour consolider mes connaissances sur le terrain 
+        et contribuer à des projets concrets.
+      </p>
+
+      <div class="about__grid">
+        <div>
+          <h3>À propos de moi</h3>
+          <ul class="list">
+            <li>🎯 Objectif : stage en <strong>développement d’applications</strong> ou 
+              <strong>administration réseau & systèmes</strong></li>
+            <li>🌍 Mobilité : Bordeaux et environs</li>
+            <li>🗣️ Langues : Français (courant), Anglais (niveau intermédiaire)</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Centres d’intérêt</h3>
+          <ul class="list">
+            <li>⚽ Sport : Football</li>
+            <li>📚 Lecture : romans de science-fiction, livres techniques</li>
+            <li>✈️ Voyages : Nigeria, Togo, Burkina Faso, Côte d’Ivoire</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section Compétences -->
+  <section id="skills" class="section">
+    <div class="section__inner">
+      <h2>Compétences</h2>
+      <p class="section__intro">
+        Un socle solide en développement, systèmes & réseaux, ainsi qu’en outils bureautiques 
+        et collaboratifs.
+      </p>
+
+      <div class="cards">
+        <article class="card">
+          <h3>Développement</h3>
+          <ul class="list">
+            <li>Python, C</li>
+            <li>HTML, CSS, JavaScript</li>
+            <li>Bases de données : MySQL</li>
+            <li>Structures de données & algorithmes</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>Systèmes & Réseaux</h3>
+          <ul class="list">
+            <li>Systèmes d’exploitation : Windows, Linux</li>
+            <li>Configuration routeurs/switches</li>
+            <li>TCP/IP, notions de sécurité réseau</li>
+            <li>Outil : Cisco Packet Tracer</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>Outils & Bureautique</h3>
+          <ul class="list">
+            <li>VS Code, GitHub</li>
+            <li>Maîtrise de Microsoft Office (Word, Excel, PowerPoint)</li>
+            <li>Création visuelle avec Canva</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>Qualités humaines</h3>
+          <ul class="list">
+            <li>Esprit d’analyse et de résolution de problèmes</li>
+            <li>Rigueur et sens de l’organisation</li>
+            <li>Capacité d’adaptation</li>
+            <li>Travail en équipe et communication</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section Expérience -->
+  <section id="experience" class="section section--light">
+    <div class="section__inner">
+      <h2>Expérience professionnelle</h2>
+
+      <div class="timeline">
+        <article class="timeline__item">
+          <span class="timeline__date">08/02/2023 – 05/07/2023 · Adjarra, Bénin</span>
+          <h3>Stagiaire en Support Informatique – Mairie d’Adjarra</h3>
+          <ul class="list">
+            <li>Assistance technique aux agents municipaux (postes, imprimantes, logiciels bureautiques).</li>
+            <li>Installation, configuration et maintenance de postes Windows et périphériques.</li>
+            <li>Diagnostic et résolution des incidents matériels et logiciels.</li>
+            <li>Gestion et sécurisation des données : sauvegardes, mises à jour systèmes, sensibilisation aux bonnes pratiques.</li>
+            <li>Participation à la maintenance du réseau local (câblage, connexion Internet, partage de ressources).</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section Formations -->
+  <section id="education" class="section">
+    <div class="section__inner">
+      <h2>Formations</h2>
+
+      <div class="timeline">
+        <article class="timeline__item">
+          <span class="timeline__date">2025 – 2028 · Bordeaux, France</span>
+          <h3>Bachelor en Ingénierie Informatique – ESGI Bordeaux</h3>
+          <p>Parcours orienté systèmes, réseaux et développement d’applications.</p>
+        </article>
+
+        <article class="timeline__item">
+          <span class="timeline__date">2022 – 2024 · Porto-Novo, Bénin</span>
+          <h3>Formation en Informatique – HECM</h3>
+          <p>Base solide en programmation, systèmes d’exploitation et réseaux.</p>
+        </article>
+
+        <article class="timeline__item">
+          <span class="timeline__date">2020 – 2021 · Takon, Bénin</span>
+          <h3>Baccalauréat Série scientifique</h3>
+          <p>Complexe Scolaire Père Thomas Mouléro.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section Projets -->
+  <section id="projects" class="section section--light">
+    <div class="section__inner">
+      <h2>Projets académiques & personnels</h2>
+      <p class="section__intro">
+        Quelques exemples de projets illustrant mes compétences techniques.
+      </p>
+
+      <div class="cards">
+        <article class="card">
+          <h3>Application de gestion de tâches (Python)</h3>
+          <p>
+            Développement d’une application console permettant de gérer une liste de tâches 
+            (ajout, suppression, statut, filtrage), en appliquant les concepts de 
+            structures de données et d’algorithmes.
+          </p>
+          <p class="card__tag">Python · Algorithmes · Fichiers</p>
+        </article>
+
+        <article class="card">
+          <h3>Site vitrine de commande de gâteaux (HTML/CSS/JS)</h3>
+          <p>
+            Création d’un site web front-end responsive avec catalogue de produits, 
+            panier simulé en JavaScript et formulaire de contact. Mise en pratique de 
+            HTML, CSS et JavaScript.
+          </p>
+          <p class="card__tag">HTML · CSS · JavaScript</p>
+        </article>
+
+        <article class="card">
+          <h3>Simulation de réseau local (Cisco Packet Tracer)</h3>
+          <p>
+            Mise en place d’un réseau avec plusieurs postes, routeur, switch et serveur. 
+            Configuration d’adresses IP, passerelles, DHCP et tests de connectivité 
+            (ping, tableau de routage).
+          </p>
+          <p class="card__tag">Réseaux · TCP/IP · Cisco Packet Tracer</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section Contact -->
+  <section id="contact" class="section">
+    <div class="section__inner">
+      <h2>Contact</h2>
+      <p class="section__intro">
+        Intéressé par mon profil ? N’hésitez pas à me contacter pour un stage, une alternance 
+        ou un projet informatique.
+      </p>
+
+      <div class="contact__grid">
+        <div class="contact__info">
+          <h3>Coordonnées</h3>
+          <ul class="list">
+            <li>📍 33800 Bordeaux, France</li>
+            <li>📞 <a href="tel:+33743595284">+33 7 43 59 52 84</a></li>
+            <li>✉️ <a href="mailto:constantbiosse@gmail.com">constantbiosse@gmail.com</a></li>
+            <li>💼 <a href="https://www.linkedin.com/in/constant-alankpokinto" target="_blank" rel="noopener">
+              Profil LinkedIn
+            </a></li>
+          </ul>
+        </div>
+
+        <!-- FORMULAIRE AVEC EMAILJS -->
+        <form class="contact__form" id="contactForm">
+          <div class="form__group">
+            <label for="name">Nom / Prénom</label>
+            <input type="text" id="name" name="from_name" placeholder="Votre nom" required>
+          </div>
+          <div class="form__group">
+            <label for="email">Adresse e-mail</label>
+            <input type="email" id="email" name="reply_to" placeholder="vous@example.com" required>
+          </div>
+          <div class="form__group">
+            <label for="message">Message</label>
+            <textarea id="message" name="message" rows="4" placeholder="Votre message..." required></textarea>
+          </div>
+          <button type="submit" class="btn btn--primary">Envoyer</button>
+          <p id="formStatus" class="form__status"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>&copy; <span id="year"></span> Constant ALANKPOKINTO — Portfolio Ingénierie Informatique (ESGI Bordeaux)</p>
+  </footer>
+
+  <!-- EmailJS + Script -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script>
+    (function () {
+      emailjs.init({
+        publicKey: "GKJw_OMNym4L8KZxU" // 🔁 Remplace par ta clé publique EmailJS
+      });
+    })();
+  </script>
+  <script src="portfolio.js"></script>
+</body>
+</html>

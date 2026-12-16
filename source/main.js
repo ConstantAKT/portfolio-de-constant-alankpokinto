@@ -414,7 +414,7 @@ document.getElementById('cli').addEventListener('submit', e => {
   e.preventDefault(); const i = document.getElementById('cmd'), m = document.getElementById('msg'), url = siteOf(i.value), v = i.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); i.value = ''; if (!v) return; if (url) return go(url, m);
   const [c, ...q] = v.split(/\s+/), arg = (q[0] || '').replace(/^[.~]?\//, '').replace(/\.(txt|log)$/, '').replace(/\/$/, ''), to = { formation: 'a-propos', infos: 'a-propos', recherche: 'accueil', __proto__: null }[arg] || arg;
   if (ST[c]) show(c); else if ((c === 'cat' || c === 'cd') && ST[to]) show(to); else if (c === 'cd' && (!arg || arg === '..' || arg === '~') || c === 'exit') show('accueil');
-  else if (c === 'clear') m.textContent = ''; else if (c === 'ls') m.textContent = order.slice(1).join('  '); else if (c === 'whoami') m.textContent = C.nom; else if (c === 'pwd') m.textContent = '/home/constant';
+  else if (c === 'clear') m.textContent = ''; else if (c === 'ls') m.textContent = order.slice(1).join('  '); else if (c === 'whoami') m.textContent = C.nom; else if (c === 'pwd') m.textContent = '/home/constant'; else if (c === 'version') m.textContent = 'portfolio 1.1 (16/12/2026)';
   else if (c === 'help') m.textContent = 'ls             liste des rubriques\ncat projets    ouvre une rubrique\nbiosse.fr      ouvre un site\ngithub, linkedin, cv, lettre\nwhoami, pwd    qui et où\nclear, exit    effacer, fermer';
   else m.textContent = c === 'cat' || c === 'cd' ? `${c}: ${arg || '?'}: fichier introuvable (tape ls)` : `${c}: commande introuvable (tape help)`;
 });

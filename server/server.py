@@ -225,6 +225,14 @@ def read_content():
     return json.loads(CONTENT.read_text(encoding="utf-8"))
 
 
+def public_content():
+    """Contenu publié ; sans biographie dans l'administration, celle livrée avec le site est utilisée."""
+    content, default = read_content(), ROOT / "assets" / "biographie.txt"
+    if not content.get("biographie") and default.is_file():
+        content["biographie"] = default.read_text(encoding="utf-8").strip()
+    return content
+
+
 def publish(content, rev):
     """Enregistre une nouvelle version et garde l'ancienne dans l'historique."""
     with lock:
@@ -419,15 +427,15 @@ class Handler(SimpleHTTPRequestHandler):
         if path in ("/", "/index.html"):
             kind, body = "text/html", (ROOT / "index.html").read_text(encoding="utf-8")
             try:
-                title, description, extra = search_tags(read_content(), origin)
+                title, description, extra = search_tags(public_content(), origin)
                 body = re.sub(r"<title>.*?</title>", lambda _: title, body, count=1, flags=re.S)
                 body = re.sub(r'<meta name="description"[^>]*>', lambda _: description + extra, body, count=1)
             except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
                 self.log_error("Balises de recherche ignorées : %s", error)
         elif path == "/biographie":
-            kind, body = "text/html", bio_html(read_content(), origin)
+            kind, body = "text/html", bio_html(public_content(), origin)
         elif path == "/llms.txt":
-            kind, body = "text/plain", bio_markdown(read_content(), origin)
+            kind, body = "text/plain", bio_markdown(public_content(), origin)
         elif path == "/robots.txt":
             kind, body = "text/plain", f"User-agent: *\nDisallow: /api/\n\nSitemap: {origin}/sitemap.xml\n"
         elif path == "/sitemap.xml":

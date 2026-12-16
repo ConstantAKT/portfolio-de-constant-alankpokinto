@@ -18,6 +18,7 @@ import socket
 import sys
 import threading
 import time
+import urllib.request
 import uuid
 import webbrowser
 from datetime import datetime, timezone
@@ -70,6 +71,9 @@ SCHEMA = {
 REQUIRED = {"nom", "titre", "photo", "tasse", "src"}
 LINK = re.compile(r"(https?://\S{3,500}|(assets|documents)/[\w-]+\.(jpg|png|webp|pdf))", re.A)
 sessions: dict[str, float] = {}
+# Clé IndexNow : publique par principe, elle prouve seulement que le site est bien à nous.
+INDEXNOW_KEY = "07a9e150659d095d95f6a4b52860f165"
+INDEXNOW_URL = "https://api.indexnow.org/indexnow"
 
 MAX_BODY = 16_000
 MAX_LINKS = 2
@@ -252,6 +256,29 @@ def publish(content, rev):
         temp.write_text(json.dumps(new, ensure_ascii=False, indent=2), encoding="utf-8")
         temp.replace(CONTENT)
     return new
+
+
+def announce(host):
+    """Signale le site à Bing et aux moteurs IndexNow, seulement si les pages publiques ont changé."""
+    try:
+        seen, mark = STORAGE / "indexnow.txt", hashlib.sha256(bio_markdown(public_content(), host).encode("utf-8")).hexdigest()
+        if seen.exists() and seen.read_text() == mark:
+            return
+        time.sleep(5)  # laisse au site le temps de répondre à la vérification de la clé
+        body = {"host": host, "key": INDEXNOW_KEY, "keyLocation": f"https://{host}/{INDEXNOW_KEY}.txt",
+                "urlList": [f"https://{host}/", f"https://{host}/biographie"]}
+        request = urllib.request.Request(INDEXNOW_URL, json.dumps(body).encode("utf-8"), {"Content-Type": "application/json; charset=utf-8"})
+        with urllib.request.urlopen(request, timeout=20) as answer:
+            print(f"IndexNow : {answer.status}", flush=True)
+        STORAGE.mkdir(exist_ok=True)
+        seen.write_text(mark)
+    except Exception as error:  # le référencement ne doit jamais gêner le site
+        print(f"IndexNow indisponible : {error}", flush=True)
+
+
+def announce_later(host):
+    if host:
+        threading.Thread(target=announce, args=(host,), daemon=True).start()
 
 
 def hash_password(password, salt):
@@ -453,6 +480,8 @@ class Handler(SimpleHTTPRequestHandler):
             kind, body = "text/html", bio_html(public_content(), origin)
         elif path == "/llms.txt":
             kind, body = "text/plain", bio_markdown(public_content(), origin)
+        elif path == f"/{INDEXNOW_KEY}.txt":
+            kind, body = "text/plain", INDEXNOW_KEY
         elif path == "/robots.txt":
             kind, body = "text/plain", f"User-agent: *\nDisallow: /api/\n\nSitemap: {origin}/sitemap.xml\n"
         elif path == "/sitemap.xml":
@@ -529,7 +558,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"ok": True}, cookie=self.cookie("", 0))
         if path == "/api/admin/content":
             body = self.read_body(MAX_CONTENT)
-            return self.send_json(publish(clean(body, SCHEMA), body.get("rev")))
+            new = publish(clean(body, SCHEMA), body.get("rev"))
+            announce_later(self.main_host)
+            return self.send_json(new)
         if path == "/api/admin/upload":
             return self.upload()
         raise ApiError("Route inconnue.", HTTPStatus.NOT_FOUND)
@@ -688,6 +719,7 @@ def main():
     print(f"Administration : http://localhost:{port}/admin")
     if not (STORAGE / "admin.json").exists():
         print("  Aucun mot de passe choisi : lance « py server/server.py --mot-de-passe ».")
+    announce_later(Handler.main_host)
     if args.admin:
         webbrowser.open(f"http://localhost:{port}/admin")
     try:

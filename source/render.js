@@ -19,8 +19,8 @@ const media = x => {
 
 export const home = (C, photo) => `${ps('whoami')}<div class="id"><img class="ph" src="${esc(photo)}" width="400" height="485" alt="Portrait de ${esc(C.nom)}"><h1>${esc(C.nom)}</h1></div>${ps('cat recherche.txt')}${p(C.recherche, 't')}<div class="row"><a class="btn" href="#projets">Voir mes projets</a><a class="btn" href="#contact">Me contacter</a></div>`;
 
-export const sections = (C, photo) => ({
-  'a-propos': `<h2 class="sr">À propos</h2>${ps('display photo.jpg')}<img class="ph" src="${esc(photo)}" width="400" height="485" alt="">${ps('cat a-propos.txt')}${p(C.apropos, 't')}${ps('cat formation.txt')}<ul>${C.formations.map(f => li(f)).join('')}</ul>${ps('cat infos.txt')}${dl(C.infos.map(i => [i.nom, esc(i.valeur)]))}`,
+export const sections = (C, photo, bio) => ({
+  'a-propos': `<h2 class="sr">À propos</h2>${ps('display photo.jpg')}<img class="ph" src="${esc(photo)}" width="400" height="485" alt="">${ps('cat a-propos.txt')}${p(C.apropos, 't')}${ps('cat formation.txt')}<ul>${C.formations.map(f => li(f)).join('')}</ul>${ps('cat infos.txt')}${dl(C.infos.map(i => [i.nom, esc(i.valeur)]))}${bio ? '<div class="row"><a class="btn" href="/biographie">Lire ma biographie</a></div>' : ''}`,
   competences: `<h2 class="sr">Compétences</h2>${ps('cat competences.txt')}<ul>${C.competences.map(c => li(c)).join('')}</ul>`,
   projets: `<h2 class="sr">Projets</h2>${ps('cat projets.txt')}<ul>${C.projets.map(x => li(x, p(x.technos, 'k') + (safe(x.lien) ? `<p>${link(x.lien, 'Voir le projet')}</p>` : '') + media(x))).join('')}</ul>`,
   experiences: `<h2 class="sr">Expériences</h2>${ps('cat experiences.log')}<ul>${C.experiences.map(x => { const m = x.missions.split('\n').map(s => s.trim()).filter(Boolean); return li(x, (m.length ? `<ul>${m.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : '') + media(x)); }).join('')}</ul>`,

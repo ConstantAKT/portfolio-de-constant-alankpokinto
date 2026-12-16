@@ -58,7 +58,7 @@ FILES = [{"src": "local", "nom": 120, "taille": 20}]
 # Forme de data/portfolio.json : nombre = longueur maximale, "lien" = adresse web ou fichier du site
 SCHEMA = {
     "nom": 80, "recherche": 600, "ecole": 20, "campus": 40, "badge": 60, "motsCles": 80,
-    "photo": "lien", "tasse": "lien", "apropos": 2000,
+    "photo": "lien", "tasse": "lien", "apropos": 2000, "biographie": 3000,
     "formations": [{"periode": 60, "titre": 120, "lieu": 160}],
     "infos": [{"nom": 40, "valeur": 160}],
     "competences": [{"titre": 120, "texte": 600}],
@@ -116,19 +116,74 @@ def save(name, value):
 HOST = re.compile(r"[a-z0-9.-]{1,120}(:\d{1,5})?", re.A)
 
 
+def bio_parts(c):
+    """Biographie en texte simple : [(titre, [lignes])], une ligne = (texte fort, texte)."""
+    def lines(items, *keys):
+        return [(i["titre"], ". ".join(" ".join(i[k].replace("\n", " ; ").split()).rstrip(".") for k in keys if i.get(k))) for i in items]
+    links = [("E-mail", c["email"]), ("LinkedIn", c["linkedin"]), ("GitHub", c["github"]), ("CV", c["cv"])]
+    parts = [
+        ("Biographie", [("", p) for p in (c.get("biographie") or c["apropos"]).split("\n") if p.strip()]),
+        ("En bref", [("Recherche", c["recherche"])] + [(i["nom"], i["valeur"]) for i in c["infos"]]),
+        ("Formation", lines(c["formations"], "lieu", "periode")),
+        ("Expériences", lines(c["experiences"], "lieu", "periode", "missions")),
+        ("Projets", lines(c["projets"], "periode", "texte", "technos")),
+        ("Compétences", lines(c["competences"], "texte")),
+        ("Contact", [(k, v) for k, v in links if v]),
+    ]
+    return [(title, rows) for title, rows in parts if rows]
+
+
+def bio_markdown(c, origin):
+    out = [f"# {c['nom']}", "", f"> {' '.join(c['recherche'].split())}", "", f"Portfolio : {origin}/", f"Biographie : {origin}/biographie", ""]
+    for title, rows in bio_parts(c):
+        out += [f"## {title}", ""]
+        for strong, text in rows:
+            text = f"{origin}/{text}" if text.startswith("documents/") else text
+            out.append(f"- **{strong}** : {text}" if strong else text + "\n")
+        out.append("")
+    return "\n".join(out)
+
+
+BIO_STYLE = ("body{margin:0;background:#1b1d26;color:#eceef4;font:17px/1.6 Barlow,Arial,sans-serif}main{max-width:760px;margin:auto;padding:32px 18px 64px}"
+             "img{width:140px;height:auto;border-radius:6px}h1{font-size:36px;line-height:1.1;margin:16px 0 8px}h2{font-size:23px;margin:34px 0 8px;color:#5fd7a7}"
+             "ul{padding-left:20px;margin:0}li{margin-bottom:10px;overflow-wrap:anywhere}b{color:#f2cc60}a{color:#55d3e6}")
+
+
+def bio_html(c, origin):
+    esc = html.escape
+    def cell(text):
+        url = f"{origin}/{text}" if text.startswith("documents/") else text
+        return f'<a href="{esc(url)}">{esc(url)}</a>' if url.startswith(("http://", "https://")) else esc(text)
+    title = f"Biographie de {c['nom']}, {c['ecole']} {c['campus']}"
+    text = " ".join(c["recherche"].split())
+    body = "".join(
+        f"<h2>{esc(t)}</h2>" + ("".join(f"<p>{esc(x)}</p>" for _, x in rows) if not rows[0][0]
+                               else "<ul>" + "".join(f"<li><b>{esc(s)}</b> : {cell(x)}</li>" for s, x in rows) + "</ul>")
+        for t, rows in bio_parts(c))
+    data = json.dumps({"@context": "https://schema.org", **person_data(c, origin)}, ensure_ascii=False).replace("<", "\\u003c")
+    return (f'<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>{esc(title)}</title><meta name="description" content="{esc(text)}"><link rel="canonical" href="{esc(origin)}/biographie">'
+            f'<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><style>{BIO_STYLE}</style><script type="application/ld+json">{data}</script></head>'
+            f'<body><main><img src="/{esc(c["photo"])}" alt="Portrait de {esc(c["nom"])}"><h1>{esc(c["nom"])}</h1><p><a href="/">Voir le portfolio en 3D</a></p>{body}</main></body></html>')
+
+
+def person_data(content, origin):
+    return {
+        "@type": "Person", "name": content["nom"], "url": f"{origin}/", "image": f"{origin}/{content['photo']}",
+        "description": " ".join((content.get("biographie") or content["recherche"]).split()),
+        "sameAs": [content[k] for k in ("linkedin", "github", "site") if content[k].startswith("http")],
+        "affiliation": {"@type": "CollegeOrUniversity", "name": f"{content['ecole']} {content['campus']}".strip()},
+        "knowsAbout": [c["titre"] for c in content["competences"]],
+    }
+
+
 def search_tags(content, origin):
     """Balises pour les moteurs de recherche et les aperçus de liens, à jour avec le contenu publié."""
     title = f"{content['nom']} - Portfolio, {content['badge']}, {content['ecole']} {content['campus']}"
     text = " ".join(content["recherche"].split())
     image = f"{origin}/{content['photo']}"
-    person = {
-        "@type": "Person", "name": content["nom"], "url": f"{origin}/", "image": image, "description": text,
-        "sameAs": [content[k] for k in ("linkedin", "github", "site") if content[k].startswith("http")],
-        "affiliation": {"@type": "CollegeOrUniversity", "name": f"{content['ecole']} {content['campus']}".strip()},
-        "knowsAbout": [c["titre"] for c in content["competences"]],
-    }
     data = {"@context": "https://schema.org", "@type": "ProfilePage", "url": f"{origin}/", "name": title,
-            "inLanguage": "fr", "mainEntity": person}
+            "inLanguage": "fr", "mainEntity": person_data(content, origin)}
     esc = html.escape
     meta = "".join(f'<meta property="{k}" content="{esc(v)}">' for k, v in {
         "og:type": "profile", "og:title": title, "og:description": text, "og:url": f"{origin}/",
@@ -136,6 +191,7 @@ def search_tags(content, origin):
     script = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     return (f"<title>{esc(title)}</title>", f'<meta name="description" content="{esc(text)}">',
             f'<link rel="canonical" href="{esc(origin)}/"><meta name="author" content="{esc(content["nom"])}">'
+            f'<link rel="alternate" type="text/markdown" href="/llms.txt" title="Biographie en texte">'
             f'<meta name="twitter:card" content="summary">{meta}<script type="application/ld+json">{script}</script>')
 
 
@@ -368,13 +424,18 @@ class Handler(SimpleHTTPRequestHandler):
                 body = re.sub(r'<meta name="description"[^>]*>', lambda _: description + extra, body, count=1)
             except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
                 self.log_error("Balises de recherche ignorées : %s", error)
+        elif path == "/biographie":
+            kind, body = "text/html", bio_html(read_content(), origin)
+        elif path == "/llms.txt":
+            kind, body = "text/plain", bio_markdown(read_content(), origin)
         elif path == "/robots.txt":
             kind, body = "text/plain", f"User-agent: *\nDisallow: /api/\n\nSitemap: {origin}/sitemap.xml\n"
         elif path == "/sitemap.xml":
             day = datetime.fromtimestamp(max(CONTENT.stat().st_mtime, (ROOT / "index.html").stat().st_mtime), timezone.utc)
             kind, body = "application/xml", (
                 '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-                f"<url><loc>{html.escape(origin)}/</loc><lastmod>{day:%Y-%m-%d}</lastmod></url></urlset>\n")
+                + "".join(f"<url><loc>{html.escape(origin)}/{page}</loc><lastmod>{day:%Y-%m-%d}</lastmod></url>" for page in ("", "biographie"))
+                + "</urlset>\n")
         else:
             return False
         payload = body.encode("utf-8")

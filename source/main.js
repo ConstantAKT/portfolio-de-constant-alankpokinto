@@ -414,7 +414,7 @@ document.getElementById('cli').addEventListener('submit', e => {
   e.preventDefault(); const i = document.getElementById('cmd'), m = document.getElementById('msg'), url = siteOf(i.value), v = i.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); i.value = ''; if (!v) return; if (url) return go(url, m);
   const [c, ...q] = v.split(/\s+/), arg = (q[0] || '').replace(/^[.~]?\//, '').replace(/\.(txt|log)$/, '').replace(/\/$/, ''), to = { formation: 'a-propos', infos: 'a-propos', recherche: 'accueil', __proto__: null }[arg] || arg;
   if (ST[c]) show(c); else if ((c === 'cat' || c === 'cd') && ST[to]) show(to); else if (c === 'cd' && (!arg || arg === '..' || arg === '~') || c === 'exit') show('accueil');
-  else if (c === 'clear') m.textContent = ''; else if (c === 'ls') m.textContent = order.slice(1).join('  '); else if (c === 'whoami') m.textContent = C.nom; else if (c === 'pwd') m.textContent = '/home/constant'; else if (c === 'version') m.textContent = 'portfolio 1.2 (16/12/2026)';
+  else if (c === 'clear') m.textContent = ''; else if (c === 'ls') m.textContent = order.slice(1).join('  '); else if (c === 'whoami') m.textContent = C.nom; else if (c === 'pwd') m.textContent = '/home/constant'; else if (c === 'bio' || c === 'biographie') go(`${location.origin}/biographie`, m); else if (c === 'version') m.textContent = 'portfolio 1.3 (16/12/2026)';
   else if (c === 'help') m.textContent = 'ls             liste des rubriques\ncat projets    ouvre une rubrique\nbiosse.fr      ouvre un site\ngithub, linkedin, cv, lettre\nwhoami, pwd    qui et où\nclear, exit    effacer, fermer';
   else m.textContent = c === 'cat' || c === 'cd' ? `${c}: ${arg || '?'}: fichier introuvable (tape ls)` : `${c}: commande introuvable (tape help)`;
 });
@@ -433,8 +433,9 @@ document.addEventListener('click', e => { const s = e.target.closest('.shot'); i
 zoom.addEventListener('keydown', e => { if (e.key.startsWith('Arrow')) { e.preventDefault(); if (Z.list.length > 1) zshow(Z.i + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1)); } if (e.key !== 'Tab') e.stopPropagation(); });
 
 /* ---------- mise à jour en direct ---------- */
+let live1 = false; // vrai si la page est servie par server.py
 function paint() {
-  const ph = src(C.photo), all = sections(C, ph);
+  const ph = src(C.photo), all = sections(C, ph, live1);
   document.querySelector('#home .out').innerHTML = home(C, ph);
   for (const s of document.querySelectorAll('#panel section')) s.innerHTML = all[s.dataset.id];
   document.title = `${C.nom} - Portfolio, ${C.badge}, ${C.ecole} ${C.campus}`;
@@ -448,8 +449,8 @@ async function follow() {
   let seen = JSON.stringify(C), wait = 3000;
   const read = async () => {
     const r = await fetch('data/portfolio.json', { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
-    const n = await r.json(), t = JSON.stringify(n); if (t !== seen) { seen = t; await apply(n); }
-    return r.headers.get('X-Portfolio-Live') === '1';
+    const n = await r.json(), t = JSON.stringify(n), srv = r.headers.get('X-Portfolio-Live') === '1'; if (t !== seen || srv !== live1) { seen = t; live1 = srv; await apply(n); }
+    return srv;
   };
   try { if (!await read()) return; } catch (e) { return; } // hébergement statique : lu une seule fois
   const loop = async () => { if (!document.hidden) try { await read(); wait = 3000; } catch (e) { wait = Math.min(60000, wait * 2); } setTimeout(loop, wait); };

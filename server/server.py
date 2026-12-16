@@ -326,6 +326,7 @@ def new_record(values):
 class Handler(SimpleHTTPRequestHandler):
     timeout = 60
     behind_proxy = False
+    main_host = ""
 
     def visitor(self):
         """Adresse du visiteur ; X-Real-IP n'est cru que si Nginx est devant (option --proxy)."""
@@ -383,6 +384,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(HTTPStatus.NOT_FOUND)
 
     def do_HEAD(self):
+        if self.moved():
+            return
         if self.send_generated(urlsplit(self.path).path):
             return
         if self.is_public(urlsplit(self.path).path):
@@ -391,6 +394,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(HTTPStatus.NOT_FOUND)
 
     def do_GET(self):
+        if self.moved():
+            return None
         path = urlsplit(self.path).path
         if path in ("/admin", "/admin/"):
             page = (ROOT / "server" / "admin.html").read_bytes()
@@ -420,6 +425,18 @@ class Handler(SimpleHTTPRequestHandler):
         if not HOST.fullmatch(host):
             host = "localhost"
         return ("https" if self.behind_proxy and self.headers.get("X-Forwarded-Proto") == "https" else "http") + "://" + host
+
+    def moved(self):
+        """Renvoie vers le domaine principal (option --domaine) depuis www ou l'ancienne adresse."""
+        host = self.headers.get("Host", "").lower().split(":")[0]
+        target = self.path
+        if not self.main_host or host in ("", self.main_host, "localhost", "127.0.0.1") or not re.fullmatch(r"/[!-~]*", target) or target.startswith(("//", "/\\")):
+            return False
+        self.send_response(HTTPStatus.MOVED_PERMANENTLY)
+        self.send_header("Location", f"https://{self.main_host}{target}")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return True
 
     def send_generated(self, path):
         """Page d'accueil enrichie, robots.txt et sitemap.xml. Renvoie False pour tout autre chemin."""
@@ -657,8 +674,10 @@ def main():
     parser.add_argument("--mot-de-passe", action="store_true", help="choisir le mot de passe de l'administration")
     parser.add_argument("--admin", action="store_true", help="prendre un port libre et ouvrir l'administration")
     parser.add_argument("--proxy", action="store_true", help="le serveur est derrière Nginx")
+    parser.add_argument("--domaine", default="", help="domaine principal : les autres adresses y renvoient")
     args = parser.parse_args()
     Handler.behind_proxy = args.proxy
+    Handler.main_host = args.domaine.lower()
     if args.mot_de_passe:
         return set_password()
     if args.admin and not (STORAGE / "admin.json").exists():

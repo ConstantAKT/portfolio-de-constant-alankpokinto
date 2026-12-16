@@ -29,7 +29,7 @@ Mot de passe oublié : relancer `choisir-mot-de-passe.bat`, puis redémarrer le 
 - Voir les dernières mises à jour : `journalctl -u portfolio-maj -n 20`
 - Les arrêter : `sudo systemctl disable --now portfolio-maj.timer`
 
-Pour un autre nom de domaine qui pointe déjà vers le VPS : `deployer-vps.bat mondomaine.fr`.
+Pour passer sur un domaine qui pointe déjà vers le VPS : `sudo bash deploiement/installer.sh biosse.fr www.biosse.fr`. L'ancienne adresse y renvoie ensuite.
 
 **Hébergement web simple** : déposer `index.html`, `assets/`, `documents/` (s'il existe) et seulement `data/portfolio.json` du dossier `data/`. L'administration ne marche pas en ligne dans ce cas : modifier sur le PC, publier, puis renvoyer ces fichiers.
 

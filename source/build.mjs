@@ -10,7 +10,7 @@ const TYPES = { jpg: 'jpeg', png: 'png', webp: 'webp' };
 const img = async f => `data:image/${TYPES[f.split('.').pop()]};base64,` + (await readFile('../' + f)).toString('base64');
 const photo = await img(C.photo), tasse = await img(C.tasse);
 const parts = {
-  TITRE: `${esc(C.nom)}, portfolio`, DESCRIPTION: esc(`Portfolio de ${C.nom}. ${C.recherche}`),
+  TITRE: esc(`${C.nom} - Portfolio, ${C.badge}, ${C.ecole} ${C.campus}`), DESCRIPTION: esc(`Portfolio de ${C.nom}. ${C.recherche}`),
   ACCUEIL: home(C, C.photo), RUBRIQUES: Object.entries(sections(C, C.photo)).map(([k, v]) => `<section data-id="${k}" hidden>${v}</section>`).join(''),
   DONNEES: JSON.stringify({ contenu: C, images: { [C.photo]: photo, [C.tasse]: tasse } }).replaceAll('<', '\\u003c'), APP: app,
 };

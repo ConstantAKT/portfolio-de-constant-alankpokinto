@@ -8,6 +8,7 @@ Aucune dépendance. Les données sont écrites dans server/storage/*.json.
 """
 import argparse
 import getpass
+import html
 import hashlib
 import hmac
 import json
@@ -110,6 +111,32 @@ def save(name, value):
     temp = STORAGE / f"{name}.tmp"
     temp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
     temp.replace(STORAGE / name)  # écriture atomique
+
+
+HOST = re.compile(r"[a-z0-9.-]{1,120}(:\d{1,5})?", re.A)
+
+
+def search_tags(content, origin):
+    """Balises pour les moteurs de recherche et les aperçus de liens, à jour avec le contenu publié."""
+    title = f"{content['nom']} - Portfolio, {content['badge']}, {content['ecole']} {content['campus']}"
+    text = " ".join(content["recherche"].split())
+    image = f"{origin}/{content['photo']}"
+    person = {
+        "@type": "Person", "name": content["nom"], "url": f"{origin}/", "image": image, "description": text,
+        "sameAs": [content[k] for k in ("linkedin", "github", "site") if content[k].startswith("http")],
+        "affiliation": {"@type": "CollegeOrUniversity", "name": f"{content['ecole']} {content['campus']}".strip()},
+        "knowsAbout": [c["titre"] for c in content["competences"]],
+    }
+    data = {"@context": "https://schema.org", "@type": "ProfilePage", "url": f"{origin}/", "name": title,
+            "inLanguage": "fr", "mainEntity": person}
+    esc = html.escape
+    meta = "".join(f'<meta property="{k}" content="{esc(v)}">' for k, v in {
+        "og:type": "profile", "og:title": title, "og:description": text, "og:url": f"{origin}/",
+        "og:image": image, "og:locale": "fr_FR"}.items())
+    script = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+    return (f"<title>{esc(title)}</title>", f'<meta name="description" content="{esc(text)}">',
+            f'<link rel="canonical" href="{esc(origin)}/"><meta name="author" content="{esc(content["nom"])}">'
+            f'<meta name="twitter:card" content="summary">{meta}<script type="application/ld+json">{script}</script>')
 
 
 def clean(value, rule, name=""):
@@ -292,6 +319,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(HTTPStatus.NOT_FOUND)
 
     def do_HEAD(self):
+        if self.send_generated(urlsplit(self.path).path):
+            return
         if self.is_public(urlsplit(self.path).path):
             super().do_HEAD()
         else:
@@ -310,6 +339,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.guarded(lambda: self.admin_get(path))
         if path == "/api/health":
             return self.send_json({"ok": True})
+        if self.send_generated(path):
+            return
         match = COMMENTS_ROUTE.match(path)
         if match:
             with lock:
@@ -318,6 +349,42 @@ class Handler(SimpleHTTPRequestHandler):
         if self.is_public(path):
             return super().do_GET()
         self.send_error(HTTPStatus.NOT_FOUND)
+
+    # ---------- moteurs de recherche ----------
+    def origin(self):
+        host = self.headers.get("Host", "").lower()
+        if not HOST.fullmatch(host):
+            host = "localhost"
+        return ("https" if self.behind_proxy and self.headers.get("X-Forwarded-Proto") == "https" else "http") + "://" + host
+
+    def send_generated(self, path):
+        """Page d'accueil enrichie, robots.txt et sitemap.xml. Renvoie False pour tout autre chemin."""
+        origin = self.origin()
+        if path in ("/", "/index.html"):
+            kind, body = "text/html", (ROOT / "index.html").read_text(encoding="utf-8")
+            try:
+                title, description, extra = search_tags(read_content(), origin)
+                body = re.sub(r"<title>.*?</title>", lambda _: title, body, count=1, flags=re.S)
+                body = re.sub(r'<meta name="description"[^>]*>', lambda _: description + extra, body, count=1)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+                self.log_error("Balises de recherche ignorées : %s", error)
+        elif path == "/robots.txt":
+            kind, body = "text/plain", f"User-agent: *\nDisallow: /api/\n\nSitemap: {origin}/sitemap.xml\n"
+        elif path == "/sitemap.xml":
+            day = datetime.fromtimestamp(max(CONTENT.stat().st_mtime, (ROOT / "index.html").stat().st_mtime), timezone.utc)
+            kind, body = "application/xml", (
+                '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                f"<url><loc>{html.escape(origin)}/</loc><lastmod>{day:%Y-%m-%d}</lastmod></url></urlset>\n")
+        else:
+            return False
+        payload = body.encode("utf-8")
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", f"{kind}; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(payload)
+        return True
 
     # ---------- administration ----------
     def guarded(self, action):

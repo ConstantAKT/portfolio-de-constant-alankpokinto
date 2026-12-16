@@ -1,0 +1,545 @@
+"""Serveur du portfolio : fichiers statiques, administration, API commentaires / contact.
+
+    py server/server.py            -> http://localhost:8000
+    py server/server.py --mot-de-passe   -> choisir le mot de passe de /admin
+    py server/server.py --port 3000 --host 0.0.0.0
+
+Aucune dépendance. Les données sont écrites dans server/storage/*.json.
+"""
+import argparse
+import getpass
+import hashlib
+import hmac
+import json
+import re
+import secrets
+import socket
+import sys
+import threading
+import time
+import uuid
+import webbrowser
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.cookies import CookieError, SimpleCookie
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parent.parent
+STORAGE = Path(__file__).resolve().parent / "storage"
+PUBLIC_DIRS = {"css", "js", "data", "assets", "documents"}
+CONTENT = ROOT / "data" / "portfolio.json"
+HISTORY = STORAGE / "historique"
+HISTORY_MAX = 30
+
+SESSION_SECONDS = 8 * 3600
+PASSWORD_MIN = 10
+PBKDF2_ROUNDS = 600_000
+MAX_CONTENT = 200_000
+# type de fichier envoyé -> (dossier, extensions, taille maximale)
+UPLOADS = {
+    "photo": ("assets", {"jpg", "png", "webp"}, 3_000_000),
+    "tasse": ("assets", {"jpg", "png", "webp"}, 3_000_000),
+    "cv": ("documents", {"pdf"}, 10_000_000),
+    "lettre": ("documents", {"pdf"}, 10_000_000),
+    "image": ("assets", {"jpg", "png", "webp"}, 8_000_000),
+}
+# Fichiers de projet : seules ces extensions sont acceptées (rien qu'un navigateur puisse exécuter).
+PROJECT_FILES = set(
+    "pkt pka pkz gns3 gns3project gns3p net unl vsdx drawio pcap pcapng "
+    "zip 7z rar gz tgz pdf doc docx odt xls xlsx ods csv ppt pptx odp txt md log "
+    "cfg conf ini json yml yaml tf sql py c h java dart php sh ps1 ino".split())
+PROJECT_FILE_MAX = 50_000_000
+UPLOADED = re.compile(r"(assets|documents)/(photo|tasse|cv|lettre|image|fichier)-[0-9a-f]{12}\.[a-z0-9]+")
+PICTURES = [{"src": "local", "legende": 200}]
+FILES = [{"src": "local", "nom": 120, "taille": 20}]
+# Forme de data/portfolio.json : nombre = longueur maximale, "lien" = adresse web ou fichier du site
+SCHEMA = {
+    "nom": 80, "recherche": 600, "ecole": 20, "campus": 40, "badge": 60, "motsCles": 80,
+    "photo": "lien", "tasse": "lien", "apropos": 2000,
+    "formations": [{"periode": 60, "titre": 120, "lieu": 160}],
+    "infos": [{"nom": 40, "valeur": 160}],
+    "competences": [{"titre": 120, "texte": 600}],
+    "projets": [{"periode": 80, "titre": 120, "texte": 1500, "technos": 300, "lien": "lien", "images": PICTURES, "fichiers": FILES}],
+    "experiences": [{"periode": 80, "titre": 120, "lieu": 160, "missions": 2000, "images": PICTURES, "fichiers": FILES}],
+    "contact": 600, "email": 120, "telephone": 40,
+    "linkedin": "lien", "github": "lien", "site": "lien", "cv": "lien", "lettre": "lien",
+}
+REQUIRED = {"nom", "titre", "photo", "tasse", "src"}
+LINK = re.compile(r"(https?://\S{3,500}|(assets|documents)/[\w-]+\.(jpg|png|webp|pdf))", re.A)
+sessions: dict[str, float] = {}
+
+MAX_BODY = 16_000
+MAX_LINKS = 2
+MIN_FILL_MS = 3000
+# (nombre d'envois autorisés, fenêtre en secondes) par adresse IP
+RATE_LIMITS = {"comment": (5, 600), "contact": (3, 600)}
+# champ -> (libellé, min, max) ; à garder aligné avec js/services/validation.js
+RULES = {
+    "comment": {"name": ("Pseudo", 2, 40), "message": ("Message", 3, 1000)},
+    "contact": {
+        "name": ("Nom", 2, 80),
+        "email": ("Adresse e-mail", 5, 120),
+        "subject": ("Sujet", 3, 120),
+        "message": ("Message", 10, 4000),
+    },
+}
+EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
+COMMENTS_ROUTE = re.compile(r"^/api/projects/([\w-]+)/comments$")
+
+lock = threading.Lock()
+hits: dict[tuple[str, str], list[float]] = {}
+
+
+class ApiError(Exception):
+    def __init__(self, message, status=HTTPStatus.BAD_REQUEST):
+        super().__init__(message)
+        self.status = status
+
+
+def load(name, default):
+    path = STORAGE / name
+    if not path.exists():
+        return default
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save(name, value):
+    STORAGE.mkdir(exist_ok=True)
+    temp = STORAGE / f"{name}.tmp"
+    temp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(STORAGE / name)  # écriture atomique
+
+
+def clean(value, rule, name=""):
+    """Vérifie une valeur reçue et n'en garde que les champs connus."""
+    if isinstance(rule, dict):
+        if not isinstance(value, dict):
+            raise ApiError(f"{name or 'Contenu'} : format invalide.")
+        return {key: clean(value.get(key, [] if isinstance(sub, list) else ""), sub, key) for key, sub in rule.items()}
+    if isinstance(rule, list):
+        if not isinstance(value, list) or len(value) > 40:
+            raise ApiError(f"{name} : 40 éléments maximum.")
+        return [clean(item, rule[0], name) for item in value]
+    if not isinstance(value, str):
+        raise ApiError(f"{name} : texte attendu.")
+    value = value.replace("\r\n", "\n").strip()
+    if name in REQUIRED and not value:
+        raise ApiError(f"Le champ « {name} » ne peut pas être vide.")
+    if rule == "local":
+        if not UPLOADED.fullmatch(value) or not (ROOT / value).is_file():
+            raise ApiError("Un fichier joint est introuvable. Retire-le et envoie-le de nouveau.")
+    elif rule == "lien":
+        if value and not LINK.fullmatch(value):
+            raise ApiError(f"{name} : le lien doit commencer par https://")
+    elif len(value) > rule:
+        raise ApiError(f"{name} : {rule} caractères maximum.")
+    return value
+
+
+def read_content():
+    return json.loads(CONTENT.read_text(encoding="utf-8"))
+
+
+def publish(content, rev):
+    """Enregistre une nouvelle version et garde l'ancienne dans l'historique."""
+    with lock:
+        current = read_content()
+        if rev != current["rev"]:
+            raise ApiError("Le contenu a été modifié ailleurs. Recharge la page d'administration.", HTTPStatus.CONFLICT)
+        for key in ("photo", "tasse"):
+            if not (ROOT / content[key]).is_file() or not content[key].startswith("assets/"):
+                raise ApiError(f"{key} : image introuvable.")
+        HISTORY.mkdir(parents=True, exist_ok=True)
+        old = HISTORY / f"{current['rev']:06d}_{datetime.now():%Y-%m-%d_%H-%M-%S}.json"
+        old.write_text(json.dumps(current, ensure_ascii=False, indent=2), encoding="utf-8")
+        for extra in sorted(HISTORY.glob("*.json"))[:-HISTORY_MAX]:
+            extra.unlink()
+        new = {"rev": current["rev"] + 1, **content}
+        temp = CONTENT.with_suffix(".tmp")
+        temp.write_text(json.dumps(new, ensure_ascii=False, indent=2), encoding="utf-8")
+        temp.replace(CONTENT)
+    return new
+
+
+def hash_password(password, salt):
+    return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ROUNDS).hex()
+
+
+def set_password():
+    print("Mot de passe de l'administration (il ne s'affiche pas pendant la saisie).")
+    first = getpass.getpass(f"Nouveau mot de passe, {PASSWORD_MIN} caractères minimum : ")
+    if len(first) < PASSWORD_MIN:
+        raise SystemExit("Trop court. Rien n'a été changé.")
+    if first != getpass.getpass("Encore une fois : "):
+        raise SystemExit("Les deux saisies sont différentes. Rien n'a été changé.")
+    salt = secrets.token_bytes(16)
+    save("admin.json", {"salt": salt.hex(), "hash": hash_password(first, salt)})
+    print("Mot de passe enregistré. Redémarre le serveur s'il est déjà ouvert.")
+
+
+def file_type(data):
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return "pdf" if data[:5] == b"%PDF-" else None
+
+
+def project_ids():
+    content = json.loads((ROOT / "data" / "projects.json").read_text(encoding="utf-8"))
+    return {project["id"] for project in content["projects"]}
+
+
+def validate(kind, body):
+    if body.get("website"):
+        raise ApiError("Envoi refusé.")
+    elapsed = body.get("elapsed")
+    if not isinstance(elapsed, (int, float)) or elapsed < MIN_FILL_MS:
+        raise ApiError("Envoi trop rapide. Réessayez dans quelques secondes.")
+    values = {}
+    for field, (label, minimum, maximum) in RULES[kind].items():
+        value = body.get(field)
+        value = value.strip() if isinstance(value, str) else ""
+        if not minimum <= len(value) <= maximum:
+            raise ApiError(f"{label} : entre {minimum} et {maximum} caractères.")
+        values[field] = value
+    if "email" in values and not EMAIL.match(values["email"]):
+        raise ApiError("Adresse e-mail invalide.")
+    if len(re.findall(r"https?://|www\.", values["message"], re.I)) > MAX_LINKS:
+        raise ApiError(f"Pas plus de {MAX_LINKS} liens par message.")
+    return values
+
+
+def check_rate(kind, ip):
+    limit, window = RATE_LIMITS[kind]
+    now = time.time()
+    with lock:
+        recent = [t for t in hits.get((kind, ip), []) if now - t < window]
+        if len(recent) >= limit:
+            raise ApiError("Trop d'envois. Réessayez dans quelques minutes.", HTTPStatus.TOO_MANY_REQUESTS)
+        hits[(kind, ip)] = recent + [now]
+
+
+def new_record(values):
+    return {
+        "id": uuid.uuid4().hex,
+        **values,
+        "createdAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+
+
+class Handler(SimpleHTTPRequestHandler):
+    timeout = 60
+    behind_proxy = False
+
+    def visitor(self):
+        """Adresse du visiteur ; X-Real-IP n'est cru que si Nginx est devant (option --proxy)."""
+        return (self.behind_proxy and self.headers.get("X-Real-IP")) or self.client_address[0]
+
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".html": "text/html; charset=utf-8",
+        ".js": "text/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+        ".svg": "image/svg+xml",
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        if re.match(r"/documents/fichier-", getattr(self, "path", "")) and ".pdf" not in self.path:
+            self.send_header("Content-Disposition", "attachment")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("X-Portfolio-Live", "1")
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def send_json(self, data, status=HTTPStatus.OK, cookie=None):
+        payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def is_public(self, path):
+        """Seuls index.html et les dossiers publics sont servis (jamais server/)."""
+        decoded = unquote(path)
+        if "\\" in decoded or ":" in decoded:
+            return False
+        parts = [p for p in decoded.split("/") if p]
+        if ".." in parts:
+            return False
+        if not parts or parts == ["index.html"]:
+            return True
+        # Un fichier envoyé n'est visible que s'il est publié (ou pour l'administrateur connecté).
+        name = "/".join(parts)
+        if UPLOADED.fullmatch(name) and f'"{name}"' not in CONTENT.read_text(encoding="utf-8"):
+            return self.logged_in()
+        return parts[0] in PUBLIC_DIRS
+
+    def list_directory(self, path):
+        self.send_error(HTTPStatus.NOT_FOUND)
+
+    def do_HEAD(self):
+        if self.is_public(urlsplit(self.path).path):
+            super().do_HEAD()
+        else:
+            self.send_error(HTTPStatus.NOT_FOUND)
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path in ("/admin", "/admin/"):
+            page = (ROOT / "server" / "admin.html").read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(page)))
+            self.end_headers()
+            return self.wfile.write(page)
+        if path.startswith("/api/admin/"):
+            return self.guarded(lambda: self.admin_get(path))
+        if path == "/api/health":
+            return self.send_json({"ok": True})
+        match = COMMENTS_ROUTE.match(path)
+        if match:
+            with lock:
+                comments = load("comments.json", {})
+            return self.send_json(comments.get(match[1], []))
+        if self.is_public(path):
+            return super().do_GET()
+        self.send_error(HTTPStatus.NOT_FOUND)
+
+    # ---------- administration ----------
+    def guarded(self, action):
+        try:
+            action()
+        except ApiError as error:
+            self.send_json({"error": str(error)}, error.status)
+        except (OSError, ValueError, KeyError) as error:
+            self.log_error("Erreur d'administration : %s", error)
+            self.send_json({"error": "Erreur interne."}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def token(self):
+        try:
+            cookie = SimpleCookie(self.headers.get("Cookie", "")).get("portfolio_admin")
+        except CookieError:
+            return ""
+        return cookie.value if cookie else ""
+
+    def logged_in(self):
+        return sessions.get(self.token(), 0) > time.time()
+
+    def require_admin(self):
+        if not self.logged_in():
+            raise ApiError("Connecte-toi d'abord.", HTTPStatus.UNAUTHORIZED)
+
+    def require_same_site(self):
+        """Refuse les requêtes envoyées depuis un autre site."""
+        origin = urlsplit(self.headers.get("Origin", "")).netloc
+        hosts = {self.headers.get("Host"), self.headers.get("X-Forwarded-Host")}
+        if not origin or origin not in hosts or self.headers.get("X-Portfolio") != "1":
+            raise ApiError("Requête refusée.", HTTPStatus.FORBIDDEN)
+
+    def cookie(self, value, age):
+        secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+        return f"portfolio_admin={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}{secure}"
+
+    def admin_get(self, path):
+        if path == "/api/admin/session":
+            return self.send_json({"configured": (STORAGE / "admin.json").exists(), "connected": self.logged_in()})
+        self.require_admin()
+        if path == "/api/admin/history":
+            names = [p.stem for p in sorted(HISTORY.glob("*.json"), reverse=True)] if HISTORY.exists() else []
+            return self.send_json(names)
+        match = re.fullmatch(r"/api/admin/history/([\w-]+)", path, re.A)
+        if match and (HISTORY / f"{match[1]}.json").is_file():
+            return self.send_json(json.loads((HISTORY / f"{match[1]}.json").read_text(encoding="utf-8")))
+        raise ApiError("Introuvable.", HTTPStatus.NOT_FOUND)
+
+    def admin_post(self, path):
+        self.require_same_site()
+        if path == "/api/admin/login":
+            return self.login()
+        self.require_admin()
+        if path == "/api/admin/logout":
+            sessions.pop(self.token(), None)
+            return self.send_json({"ok": True}, cookie=self.cookie("", 0))
+        if path == "/api/admin/content":
+            body = self.read_body(MAX_CONTENT)
+            return self.send_json(publish(clean(body, SCHEMA), body.get("rev")))
+        if path == "/api/admin/upload":
+            return self.upload()
+        raise ApiError("Route inconnue.", HTTPStatus.NOT_FOUND)
+
+    def login(self):
+        stored = load("admin.json", None)
+        if not stored:
+            raise ApiError("Aucun mot de passe n'est encore choisi.", HTTPStatus.CONFLICT)
+        password = self.read_body().get("password")
+        key, now = ("login", self.visitor()), time.time()
+        with lock:
+            # La tentative est comptée avant la vérification, puis oubliée si elle réussit.
+            recent = [t for t in hits.get(key, []) if now - t < 600]
+            if len(recent) >= 5:
+                raise ApiError("Trop d'essais. Réessaie dans 10 minutes.", HTTPStatus.TOO_MANY_REQUESTS)
+            hits[key] = recent + [now]
+        good = isinstance(password, str) and len(password) <= 200 and hmac.compare_digest(
+            hash_password(password, bytes.fromhex(stored["salt"])), stored["hash"])
+        if not good:
+            raise ApiError("Mot de passe incorrect.", HTTPStatus.UNAUTHORIZED)
+        token = secrets.token_urlsafe(32)
+        with lock:
+            hits.pop(key, None)
+            for old in [k for k, end in sessions.items() if end < now]:
+                del sessions[old]
+            sessions[token] = now + SESSION_SECONDS
+        self.send_json({"ok": True}, cookie=self.cookie(token, SESSION_SECONDS))
+
+    def upload(self):
+        query = parse_qs(urlsplit(self.path).query)
+        kind = query.get("type", [""])[0]
+        if kind == "fichier":
+            folder, types, limit = "documents", PROJECT_FILES, PROJECT_FILE_MAX
+        elif kind in UPLOADS:
+            folder, types, limit = UPLOADS[kind]
+        else:
+            raise ApiError("Type de fichier inconnu.")
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            raise ApiError("Requête invalide.")
+        if not 0 < length <= limit:
+            self.close_connection = True
+            raise ApiError(f"Fichier vide ou trop lourd ({limit // 1_000_000} Mo maximum).", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        data = self.rfile.read(length)
+        extension = file_type(data)
+        if kind == "fichier":
+            extension = query.get("nom", [""])[0].rpartition(".")[2].lower()
+            if extension not in types:
+                raise ApiError("Ce format n'est pas accepté. Mets le fichier dans un .zip.")
+        elif extension not in types:
+            raise ApiError("Format refusé : " + ", ".join(sorted(types)) + " seulement.")
+        name = f"{folder}/{kind}-{hashlib.sha256(data).hexdigest()[:12]}.{extension}"
+        (ROOT / folder).mkdir(exist_ok=True)
+        (ROOT / name).write_bytes(data)
+        self.send_json({"path": name}, HTTPStatus.CREATED)
+
+    def read_body(self, limit=MAX_BODY):
+        # Exiger du JSON bloque les formulaires envoyés depuis un autre site.
+        if not self.headers.get("Content-Type", "").startswith("application/json"):
+            raise ApiError("JSON attendu.", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            raise ApiError("Requête invalide.")
+        if not 0 < length <= limit:
+            raise ApiError("Contenu vide ou trop volumineux.", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        try:
+            body = json.loads(self.rfile.read(length))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise ApiError("JSON invalide.")
+        if not isinstance(body, dict):
+            raise ApiError("JSON invalide.")
+        return body
+
+    def do_POST(self):
+        path = urlsplit(self.path).path
+        if path.startswith("/api/admin/"):
+            return self.guarded(lambda: self.admin_post(path))
+        try:
+            match = COMMENTS_ROUTE.match(path)
+            if match:
+                return self.post_comment(match[1])
+            if path == "/api/contact":
+                return self.post_contact()
+            raise ApiError("Route inconnue.", HTTPStatus.NOT_FOUND)
+        except ApiError as error:
+            self.send_json({"error": str(error)}, error.status)
+        except (OSError, ValueError) as error:
+            self.log_error("Erreur de stockage : %s", error)
+            self.send_json({"error": "Erreur interne."}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def post_comment(self, project_id):
+        body = self.read_body()
+        if project_id not in project_ids():
+            raise ApiError("Projet inconnu.", HTTPStatus.NOT_FOUND)
+        values = validate("comment", body)
+        check_rate("comment", self.visitor())
+        with lock:
+            comments = load("comments.json", {})
+            existing = comments.setdefault(project_id, [])
+            if any(c["name"] == values["name"] and c["message"] == values["message"] for c in existing):
+                raise ApiError("Ce commentaire a déjà été publié.", HTTPStatus.CONFLICT)
+            record = new_record(values)
+            existing.append(record)
+            save("comments.json", comments)
+        self.send_json(record, HTTPStatus.CREATED)
+
+    def post_contact(self):
+        values = validate("contact", self.read_body())
+        check_rate("contact", self.visitor())
+        with lock:
+            messages = load("messages.json", [])
+            messages.append(new_record(values))
+            save("messages.json", messages)
+        self.send_json({"ok": True}, HTTPStatus.CREATED)
+
+
+class Server(ThreadingHTTPServer):
+    # Sous Windows, cette option laisse deux serveurs partager le même port : l'ancien continuerait à répondre.
+    allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self):
+        if sys.platform == "win32":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def open_server(host, port, attempts):
+    for candidate in range(port, port + attempts):
+        try:
+            return Server((host, candidate), Handler)
+        except OSError:
+            print(f"Le port {candidate} est déjà utilisé par un autre programme.")
+    raise SystemExit("Aucun port libre. Ferme l'autre serveur, ou choisis un port avec --port.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Serveur du portfolio")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--mot-de-passe", action="store_true", help="choisir le mot de passe de l'administration")
+    parser.add_argument("--admin", action="store_true", help="prendre un port libre et ouvrir l'administration")
+    parser.add_argument("--proxy", action="store_true", help="le serveur est derrière Nginx")
+    args = parser.parse_args()
+    Handler.behind_proxy = args.proxy
+    if args.mot_de_passe:
+        return set_password()
+    if args.admin and not (STORAGE / "admin.json").exists():
+        set_password()
+    server = open_server(args.host, args.port, 20 if args.admin else 1)
+    port = server.server_port
+    print(f"Portfolio disponible sur http://localhost:{port}  (Ctrl+C pour arrêter)")
+    print(f"Administration : http://localhost:{port}/admin")
+    if not (STORAGE / "admin.json").exists():
+        print("  Aucun mot de passe choisi : lance « py server/server.py --mot-de-passe ».")
+    if args.admin:
+        webbrowser.open(f"http://localhost:{port}/admin")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nArrêt.")
+
+
+if __name__ == "__main__":
+    main()

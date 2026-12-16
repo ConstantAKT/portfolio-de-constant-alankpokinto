@@ -1,0 +1,5 @@
+# Données reçues des visiteurs (e-mails, messages) : ne jamais les publier
+server/storage/
+__pycache__/
+
+node_modules/

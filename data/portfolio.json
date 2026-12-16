@@ -1,0 +1,129 @@
+{
+  "rev": 1,
+  "nom": "Constant Alankpokinto",
+  "recherche": "Étudiant en ingénierie informatique à l'ESGI Bordeaux, passionné par les réseaux, la cybersécurité et le développement. Je cherche une alternance 2026-2027 en systèmes et réseaux ou en support informatique.",
+  "ecole": "ESGI",
+  "campus": "Bordeaux",
+  "badge": "Systèmes et réseaux",
+  "motsCles": "reseaux  securite  systemes  dev",
+  "photo": "assets/portrait.jpg",
+  "tasse": "assets/tasse.png",
+  "apropos": "Étudiant en Bachelor Ingénierie Informatique à l'ESGI Bordeaux, je suis passionné par les systèmes, les réseaux et la cybersécurité. Je construis des architectures robustes et développe des applications modernes.\n\nAvec une expérience en support informatique et en développement web et mobile, je combine compétences techniques et capacité d'adaptation pour résoudre des problèmes complexes.\n\nJe recherche une alternance pour 2026-2027 en administration systèmes et réseaux ou en support informatique.",
+  "formations": [
+    {
+      "periode": "2025-2028",
+      "titre": "Bachelor Ingénierie Informatique",
+      "lieu": "ESGI Bordeaux"
+    },
+    {
+      "periode": "2022-2024",
+      "titre": "Formation en informatique",
+      "lieu": "HECM Porto-Novo, Bénin"
+    },
+    {
+      "periode": "2020-2021",
+      "titre": "Baccalauréat, série scientifique",
+      "lieu": "Complexe Scolaire Père Thomas Mouléro, Takon, Bénin"
+    }
+  ],
+  "infos": [
+    {
+      "nom": "Domaines",
+      "valeur": "Réseaux et sécurité, développement web et mobile, administration système, support IT"
+    },
+    {
+      "nom": "Ville",
+      "valeur": "Bordeaux"
+    },
+    {
+      "nom": "Langues",
+      "valeur": "Français, anglais (niveau intermédiaire)"
+    },
+    {
+      "nom": "Permis",
+      "valeur": "B"
+    }
+  ],
+  "competences": [
+    {
+      "titre": "Réseaux et sécurité",
+      "texte": "TCP/IP, DHCP, DNS, VLAN et routage, routeurs et switchs Cisco, sécurité réseau"
+    },
+    {
+      "titre": "Systèmes et virtualisation",
+      "texte": "Linux, Windows, QEMU/KVM, gestion de parc"
+    },
+    {
+      "titre": "Développement",
+      "texte": "Python, HTML/CSS, Flutter/Dart, C"
+    },
+    {
+      "titre": "Outils et bases de données",
+      "texte": "MySQL, GitHub, VS Code, Cisco Packet Tracer, Microsoft Office"
+    }
+  ],
+  "projets": [
+    {
+      "periode": "Mars 2026, projet ESGI, terminé",
+      "titre": "Architecture réseau d'entreprise",
+      "texte": "Conception d'une architecture réseau hiérarchique pour plus de 100 employés : 15 VLAN, plan d'adressage 10.10.0.0/16, cluster haute disponibilité FortiGate 100F, switchs Cisco Catalyst 9200L, points d'accès Aruba et documentation complète.",
+      "technos": "Cisco, FortiGate, VLAN, VPN, NAT, Aruba",
+      "lien": ""
+    },
+    {
+      "periode": "Terminé",
+      "titre": "Application de gestion de stages",
+      "texte": "Application mobile développée avec Flutter pour le CDSR. Gestion complète des stages de l'association, avec une interface intuitive et performante.",
+      "technos": "Flutter, Dart, MySQL, UI/UX",
+      "lien": ""
+    },
+    {
+      "periode": "Terminé",
+      "titre": "Robot pour la FIRST LEGO League",
+      "texte": "Conception et programmation d'un robot avec capteurs et actionneurs, piloté en Python. Participation au FIRST LEGO League Challenge.",
+      "technos": "Python, robotique, IoT, capteurs",
+      "lien": ""
+    },
+    {
+      "periode": "2025, terminé",
+      "titre": "Configuration d'un réseau local",
+      "texte": "Configuration complète sur Cisco Packet Tracer : routeurs, switchs, postes de travail, adressage IP, passerelles et interconnexion entre sous-réseaux.",
+      "technos": "Cisco Packet Tracer, TCP/IP, routage, switching",
+      "lien": ""
+    }
+  ],
+  "experiences": [
+    {
+      "periode": "Janvier à juin 2026, stage",
+      "titre": "Développeur web et mobile",
+      "lieu": "Carrefour des Sciences et de la Robotique (CDSR), Gradignan",
+      "missions": "Développement d'une application mobile de gestion des stages avec Flutter\nRefonte complète du site web de l'association\nAnimation d'ateliers de robotique pour les jeunes\nCréation de contenus pour les réseaux sociaux"
+    },
+    {
+      "periode": "Mars 2026, bénévolat",
+      "titre": "Animateur numérique",
+      "lieu": "ALSH Mix-Cité / Centre d'Animation Jeunesse, Bordeaux",
+      "missions": "Animation d'ateliers de programmation pour enfants (CE2 à CM2)\nInitiation à la programmation de robots éducatifs\nAccompagnement à la création de jeux vidéo sur Scratch"
+    },
+    {
+      "periode": "28 février au 1er mars 2026, bénévolat",
+      "titre": "Arbitre FIRST LEGO League",
+      "lieu": "Rencontre régionale Nouvelle-Aquitaine, Saint-André-de-Cubzac",
+      "missions": "Arbitrage des matchs de robots lors de la rencontre régionale\nApplication rigoureuse du règlement officiel FIRST\nEncadrement bienveillant des équipes participantes"
+    },
+    {
+      "periode": "Février à juillet 2023, stage",
+      "titre": "Technicien support informatique",
+      "lieu": "Mairie d'Adjarra, Bénin",
+      "missions": "Installation et configuration des postes informatiques\nAssistance technique quotidienne auprès des agents municipaux\nMaintenance du réseau local : diagnostic, câblage, dépannage\nDiagnostic et résolution d'incidents matériels et logiciels"
+    }
+  ],
+  "contact": "Vous avez un projet ou une opportunité d'alternance ? N'hésitez pas à me contacter !",
+  "email": "constantbiosse@gmail.com",
+  "telephone": "+33 7 43 59 52 84",
+  "linkedin": "https://linkedin.com/in/constant-alankpokinto",
+  "github": "https://github.com/ConstantAKT",
+  "site": "https://biosse.fr",
+  "cv": "https://biosse.fr/documents/CV_Constant_Alankpokinto.pdf",
+  "lettre": "https://biosse.fr/documents/Lettre_Motivation_Constant.pdf"
+}

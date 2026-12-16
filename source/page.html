@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>/*TITRE*/</title>
+<meta name="description" content="/*DESCRIPTION*/">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Fira+Code:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1b1d26;--bar:#2b2e3b;--ink:#eceef4;--soft:#b3b9c9;--line:#3b3f50;--g:#5fd7a7;--b:#6aa8ff;--c:#55d3e6;--y:#f2cc60}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#9aa3a8;color:var(--ink);font:15px/1.55 "Fira Code",Consolas,monospace;font-variant-ligatures:none;overflow:hidden}
+#scene{position:fixed;left:0;top:0;width:100%;height:calc(100% - 60px);display:block;cursor:grab;touch-action:none;opacity:0;transition:opacity .9s}
+#scene:active{cursor:grabbing}.ok #scene{opacity:1}
+a{color:var(--c)}:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+h1,h2,h3,p,ul{margin:0;font-size:inherit}ul{padding:0;list-style:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#wait{position:fixed;left:0;right:0;top:46%;text-align:center;color:#16191b;font-weight:600}.ok #wait,.no3d #wait{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.win{background:var(--bg);border:1px solid #4a4f63;border-radius:8px;box-shadow:0 18px 50px #0008;overflow:hidden;display:flex;flex-direction:column}
+.bar{flex:none;display:flex;align-items:center;justify-content:center;min-height:40px;padding:0 48px;background:var(--bar);color:var(--soft);font-size:13px;position:relative}
+.bar a{position:absolute;right:0;top:0;width:44px;height:40px;display:grid;place-items:center;color:var(--ink);text-decoration:none;font-size:20px}.bar a:hover{background:#c8414b}
+.out{overflow:auto;padding:16px 18px 18px;scrollbar-color:#596077 transparent}
+.ps{color:var(--g);margin-top:18px;overflow-wrap:anywhere}.ps:first-child,h2+.ps{margin-top:0}.ps b{color:var(--b)}.ps i{font-style:normal;font-weight:700;color:var(--ink)}.ps u{text-decoration:none;color:var(--c)}
+#panel{position:fixed;right:20px;top:20px;bottom:80px;width:min(560px,44vw);display:flex;pointer-events:none}
+#term{margin:auto 0;width:100%;max-height:100%;pointer-events:auto}
+[data-view=accueil] #panel{display:none}
+section[hidden]{display:none}
+.t{margin-top:6px;white-space:pre-line}.it{margin-top:12px}.it h3{color:var(--y);font-weight:600}.it .d{color:var(--g)}.it .k{color:var(--c)}
+.it li{padding-left:2ch;text-indent:-2ch;color:var(--ink)}.it li::before{content:"- ";color:var(--soft)}
+dl{display:grid;grid-template-columns:11ch 1fr;gap:4px 1ch;margin:6px 0 0}dt{color:var(--g)}dd{margin:0;overflow-wrap:anywhere}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:4px;border:1px solid var(--g);background:none;color:var(--g);font:600 14px "Fira Code",Consolas,monospace;text-decoration:none;cursor:pointer}.btn:hover{background:var(--g);color:#14161d}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+img.ph{display:block;width:120px;height:auto;margin-top:8px;border:1px solid var(--line)}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}.shot{padding:0;border:1px solid var(--line);border-radius:4px;background:#fff;aspect-ratio:16/10;overflow:hidden;cursor:zoom-in}.shot:hover{border-color:var(--g)}.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.files{margin-top:8px;display:grid;gap:6px}.files a{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:4px;text-decoration:none}.files a:hover{border-color:var(--g)}.files b{color:var(--g);flex:none}.files span{flex:1;overflow-wrap:anywhere}.files i{font-style:normal;color:var(--soft);flex:none}
+#zoom{width:min(1400px,96vw);height:94vh;max-width:none;max-height:none;padding:0;border:1px solid #4a4f63;border-radius:8px;background:var(--bg);color:var(--ink)}#zoom[open]{display:flex;flex-direction:column}#zoom::backdrop{background:#000c}#zoom .bar{padding:0 52px}#zoom .bar button{position:absolute;right:0;top:0;width:48px;height:40px;border:0;background:none;color:var(--ink);font-size:20px;cursor:pointer}#zoom .bar button:hover{background:#c8414b}#zimg{flex:1;min-height:0;width:100%;object-fit:contain;background:#0d0f14}#zoom footer{display:flex;align-items:center;gap:12px;padding:10px 14px}#ztxt{flex:1;text-align:center;overflow-wrap:anywhere}
+#home{position:fixed;left:clamp(12px,4vw,56px);bottom:88px;width:min(520px,calc(100vw - 24px));max-height:calc(100% - 110px)}
+#home h1{font-size:clamp(24px,2.5vw,32px);line-height:1.15;font-weight:700}.id{display:flex;align-items:center;gap:18px;margin-top:8px}.id img{width:96px;margin:0;flex:none}
+body:not([data-view=accueil]) #home{display:none}
+#cli{flex:none;border-top:1px solid var(--line);padding:10px 18px 12px}#cli .ps{margin:0}
+#cli label{display:flex;align-items:center;gap:1ch;color:var(--g)}#cli label b{color:var(--b);white-space:pre}
+#cmd{flex:1;height:32px;background:none;border:0;outline:0;color:var(--ink);font:16px "Fira Code",Consolas,monospace;caret-color:var(--ink)}#cli:focus-within{background:#20232e}
+#msg{color:var(--soft);white-space:pre-wrap;font-size:14px}#msg:empty{display:none}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid #4a4f63;display:flex;justify-content:safe center;overflow-x:auto}
+nav a{flex:none;display:flex;align-items:center;min-height:59px;padding:0 clamp(11px,1.6vw,22px);color:var(--soft);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
+nav a:hover{background:var(--bar)}nav a[aria-current]{background:var(--bar);color:var(--g);border-color:var(--g)}
+@media(max-width:820px){
+#panel{left:12px;right:12px;width:auto;top:auto;bottom:72px;height:56%}#term{margin:auto 0 0}#home{bottom:72px}.out{padding:12px 14px 14px}#cli{padding:8px 14px}body{font-size:14px}.id img{width:72px}#home h1{font-size:22px}}
+.no3d{overflow:auto}.no3d #scene{display:none}.no3d #panel{right:50%;transform:translateX(50%);width:min(620px,92vw)}
+@media(max-width:820px){.no3d #panel{right:12px;transform:none;width:auto;top:12px;height:auto}}
+</style></head><body data-view="accueil">
+<canvas id="scene" aria-label="Salle serveur en 3D : une allée entre deux rangées de baies"></canvas>
+<p id="wait">Ouverture de la salle serveur…</p>
+<header id="home" class="win"><div class="bar">constant@kali: ~</div><div class="out">/*ACCUEIL*/</div></header>
+<main id="panel"><div id="term" class="win"><div class="bar"><span id="ttl">constant@kali: ~</span><a href="#accueil" aria-label="Fermer et revenir à l'accueil">×</a></div><div class="out" id="out">/*RUBRIQUES*/</div><form id="cli"><p id="msg" role="status"></p><p class="ps" aria-hidden="true">┌──(<b>constant㉿kali</b>)-[<i>~</i>]</p><label for="cmd"><span>└─<b>$</b></span><input id="cmd" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="tape help" aria-label="Ligne de commande"></label></form></div></main>
+<dialog id="zoom" aria-label="Image du projet"><div class="bar"><span id="zn"></span><button type="button" id="zx" aria-label="Fermer">×</button></div><img id="zimg" alt=""><footer><button type="button" class="btn" id="zp" aria-label="Image précédente">←</button><p id="ztxt"></p><button type="button" class="btn" id="zs" aria-label="Image suivante">→</button></footer></dialog>
+<nav aria-label="Rubriques"><a href="#accueil">Accueil</a><a href="#a-propos">À propos</a><a href="#competences">Compétences</a><a href="#projets">Projets</a><a href="#experiences">Expériences</a><a href="#contact">Contact</a></nav>
+<script type="application/json" id="donnees">/*DONNEES*/</script>
+<script>/*APP*/</script></body></html>
